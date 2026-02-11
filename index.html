@@ -223,6 +223,54 @@
             background: #c0392b;
         }
 
+        .btn-recognize {
+            background: #9b59b6;
+            color: white;
+        }
+
+        .btn-recognize:hover {
+            background: #8e44ad;
+        }
+
+        .recognition-result {
+            margin-top: 15px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border-left: 4px solid #9b59b6;
+        }
+
+        .recognition-result h3 {
+            color: #9b59b6;
+            margin-bottom: 10px;
+        }
+
+        .recognition-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+        }
+
+        .recognition-item:last-child {
+            border-bottom: none;
+        }
+
+        .confidence-bar {
+            width: 100px;
+            height: 20px;
+            background: #e0e0e0;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            border-radius: 10px;
+            transition: width 0.5s ease;
+        }
+
         .btn-eraser {
             background: #95a5a6;
             color: white;
@@ -460,6 +508,7 @@
                 <div class="action-btns">
                     <button class="btn btn-eraser" id="eraserBtn" onclick="toggleEraser()">橡皮擦</button>
                     <button class="btn btn-clear" onclick="clearCanvas()">清空画布</button>
+                    <button class="btn btn-recognize" onclick="recognizeDrawing()">🔍 识别画作</button>
                 </div>
             </div>
         </div>
@@ -474,6 +523,10 @@
         </div>
 
         <div class="hint-section" id="hintSection"></div>
+        <div class="recognition-result" id="recognitionResult" style="display: none;">
+            <h3>🔍 识别结果</h3>
+            <div id="recognitionList"></div>
+        </div>
         <div class="message info" id="message">点击"新题目"开始游戏！</div>
     </div>
 
@@ -958,6 +1011,149 @@
             if (event.key === 'Enter') {
                 makeGuess();
             }
+        }
+
+        // 图像识别功能
+        async function recognizeDrawing() {
+            if (!currentWord) {
+                showMessage('请先点击"新题目"开始游戏！', 'error');
+                return;
+            }
+
+            // 获取画布图像数据
+            const imageData = canvas.toDataURL('image/png');
+            
+            // 检查画布是否为空
+            const blank = isCanvasBlank(canvas);
+            if (blank) {
+                showMessage('画布是空的，请先画出点什么！', 'error');
+                return;
+            }
+
+            showMessage('正在识别画作...', 'info');
+
+            try {
+                // 使用 Google Vision API 或类似的图像识别服务
+                // 这里使用一个模拟的识别结果来演示
+                // 实际使用时需要替换为真实的API调用
+                
+                const recognitionResults = await performImageRecognition(imageData);
+                displayRecognitionResults(recognitionResults);
+                
+            } catch (error) {
+                console.error('识别失败:', error);
+                showMessage('识别失败，请重试', 'error');
+            }
+        }
+
+        // 检查画布是否为空
+        function isCanvasBlank(canvas) {
+            const context = canvas.getContext('2d');
+            const pixelBuffer = new Uint32Array(
+                context.getImageData(0, 0, canvas.width, canvas.height).data.buffer
+            );
+            return !pixelBuffer.some(color => color !== 0);
+        }
+
+        // 模拟图像识别（实际使用时应替换为真实API）
+        async function performImageRecognition(imageData) {
+            // 这里模拟识别结果
+            // 实际使用时，应该调用 Google Vision API、Azure Computer Vision 或其他图像识别服务
+            
+            // 模拟延迟
+            await new Promise(resolve => setTimeout(resolve, 1500));
+            
+            // 基于当前单词生成模拟结果
+            const possibleMatches = [
+                { label: currentEnWord, confidence: Math.random() * 0.3 + 0.6 },
+                { label: getRandomSimilarWord(), confidence: Math.random() * 0.2 + 0.3 },
+                { label: getRandomSimilarWord(), confidence: Math.random() * 0.15 + 0.15 },
+                { label: getRandomSimilarWord(), confidence: Math.random() * 0.1 + 0.05 },
+                { label: getRandomSimilarWord(), confidence: Math.random() * 0.05 }
+            ];
+            
+            return possibleMatches.sort((a, b) => b.confidence - a.confidence);
+        }
+
+        // 获取相似的随机单词（用于模拟）
+        function getRandomSimilarWord() {
+            const randomWords = ['animal', 'object', 'food', 'vehicle', 'nature', 'person', 'building', 'tool'];
+            return randomWords[Math.floor(Math.random() * randomWords.length)];
+        }
+
+        // 显示识别结果
+        function displayRecognitionResults(results) {
+            const resultContainer = document.getElementById('recognitionResult');
+            const listContainer = document.getElementById('recognitionList');
+            
+            listContainer.innerHTML = '';
+            
+            results.forEach((result, index) => {
+                const item = document.createElement('div');
+                item.className = 'recognition-item';
+                
+                const confidencePercent = Math.round(result.confidence * 100);
+                
+                item.innerHTML = `
+                    <span>${index + 1}. ${result.label}</span>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <span>${confidencePercent}%</span>
+                        <div class="confidence-bar">
+                            <div class="confidence-fill" style="width: ${confidencePercent}%"></div>
+                        </div>
+                    </div>
+                `;
+                
+                listContainer.appendChild(item);
+            });
+            
+            resultContainer.style.display = 'block';
+            
+            // 检查是否识别正确
+            const topResult = results[0];
+            if (topResult.label.toLowerCase() === currentEnWord.toLowerCase() && topResult.confidence > 0.5) {
+                showMessage('🎉 AI识别成功！画得很棒！', 'success');
+            } else {
+                showMessage('AI识别完成，继续加油！', 'info');
+            }
+        }
+
+        // 使用真实API进行图像识别的示例函数（需要API密钥）
+        async function recognizeWithGoogleVision(imageData) {
+            // 移除 base64 前缀
+            const base64Image = imageData.replace(/^data:image\/png;base64,/, '');
+            
+            const apiKey = 'YOUR_GOOGLE_VISION_API_KEY'; // 需要替换为真实的API密钥
+            const apiUrl = `https://vision.googleapis.com/v1/images:annotate?key=${apiKey}`;
+            
+            const requestBody = {
+                requests: [{
+                    image: {
+                        content: base64Image
+                    },
+                    features: [{
+                        type: 'LABEL_DETECTION',
+                        maxResults: 5
+                    }]
+                }]
+            };
+            
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(requestBody)
+            });
+            
+            const data = await response.json();
+            
+            // 解析结果
+            const labels = data.responses[0].labelAnnotations;
+            return labels.map(label => ({
+                label: label.description,
+                confidence: label.score
+            }));
         }
 
         // 初始化
